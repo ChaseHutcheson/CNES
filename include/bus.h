@@ -5,32 +5,30 @@
 #ifndef INC_6502_EMULATOR_BUS_H
 #define INC_6502_EMULATOR_BUS_H
 
+#include <vector>
 #include <array>
 #include <cstdint>
 
-#include "types.h"
-
-using namespace cpu_6502;
 
 class Bus {
 public:
     virtual ~Bus() = default;
-    virtual Byte ReadByte(Word addr) = 0;
-    virtual void WriteByte(Word addr, Byte data) = 0;
-    virtual Word ReadWord(Word addr) = 0;
-    virtual void WriteWord(Word addr, Word data) = 0;
+    virtual uint8_t readByte(uint16_t addr) = 0;
+    virtual void writeByte(uint16_t addr, uint8_t data) = 0;
+    virtual uint16_t readWord(uint16_t addr) = 0;
+    virtual void writeWord(uint16_t addr, uint16_t data) = 0;
 };
 
 class MemoryBus : public Bus {
-    std::array<uint8_t, 65536> mem;
+    std::array<uint8_t, 65536> mem{};
 
 public:
     ~MemoryBus() override = default;
-    virtual Byte ReadByte(Word addr) = 0;
-    virtual void WriteByte(Word addr, Byte data) = 0;
-    virtual Word ReadWord(Word addr) = 0;
-    virtual void WriteWord(Word addr, Word data) = 0;
-    void LoadProgram(uint16_t addr, const std::array<uint8_t, 65536> &program);
+    uint8_t readByte(uint16_t addr) override;
+    void writeByte(uint16_t addr, uint8_t data) override;
+    uint16_t readWord(uint16_t addr) override;
+    void writeWord(uint16_t addr, uint16_t data) override;
+    void loadProgram(uint16_t addr, const std::vector<uint8_t> &program);
 };
 
 

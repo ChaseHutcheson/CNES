@@ -1,31 +1,25 @@
 #include "bus.h"
-
 #include <cstdint>
 
-Byte MemoryBus::ReadByte(const Word addr) {
-    Address address(addr);
-    return mem[address.value];
+uint8_t MemoryBus::readByte(uint16_t addr) {
+    return mem[addr];
 }
 
-void MemoryBus::WriteByte(const Word addr, const Byte data) {
-    Address address(addr);
-    mem[address.value] = data;
+void MemoryBus::writeByte(uint16_t addr, uint8_t data) {
+    mem[addr] = data;
 }
-Word MemoryBus::ReadWord(const Word addr) {
-    Address address(addr);
-    return mem[address.value] | (static_cast<Word>(mem[address.value + 1]) << 8);
+uint16_t MemoryBus::readWord(uint16_t addr) {
+    return mem[addr] | mem[addr + 1] << 8;
 }
-void MemoryBus::WriteWord(const Word addr, const Word data) {
-    Address address(addr);
-    mem[address.value] = static_cast<uint8_t>(data);
-    mem[static_cast<Word>(address.value + 1)] = static_cast<Byte>(data >> 8);
+void MemoryBus::writeWord(uint16_t addr, uint16_t data) {
+    mem[addr] = static_cast<uint8_t>(data);
+    mem[addr + 1] = static_cast<uint8_t>(data >> 8);
 }
 
-void MemoryBus::LoadProgram(const Word addr, const std::array<Byte, 65536> &program) {
+void MemoryBus::loadProgram(uint16_t addr, const std::vector<uint8_t> &program) {
     size_t index = 0;
-    for (const auto& element : program) {
-        // Wrap around when out of bounds
-        mem[static_cast<uint16_t>(addr + index)] = element;
+    for (const auto& data : program) {
+        mem[static_cast<uint16_t>(addr + index)] = data;
         index++;
     }
 }

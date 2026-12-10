@@ -2,88 +2,184 @@
 // Created by chasehutch on 11/2/26.
 //
 
-#ifndef INC_6502_EMULATOR_CPU6502_H
-#define INC_6502_EMULATOR_CPU6502_H
+#ifndef INC_6502_EMULATOR_CPU_H
+#define INC_6502_EMULATOR_CPU_H
 
-#include "types.h"
 #include "bus.h"
+#include <cstdint>
+#include <iostream>
+#include <ostream>
 
-class CPU {
+class CPU
+{
    public:
-    explicit CPU(Bus* mem);
+    CPU(Bus* mem);
 
-    void Step();
+    // Runtime
+    size_t cycleCount = 0;
+    bool pageCrossed = false;
+    uint16_t effectiveAddr;
 
-    [[nodiscard]] Byte Fetch(Address addr) const;
+    void step();
+    void reset();
 
-    void Execute(Byte opcode);
 
-    struct CPUState {
-        Word program_counter_value;
-        Byte accumulator_value;
-        Byte x_register_value;
-        Byte y_register_value;
-        Byte status_register_value;
-        Byte stack_pointer_value;
+    /* Instructions */
+    struct Instruction {
+        const char* mnemonic = "";
+        void (CPU::*addrMode)() = nullptr;
+        void (CPU::*operation)() = nullptr;
+        uint8_t cycles = 0;
+        bool pageCrossing = false;
     };
+    static const Instruction table[256];
 
-    void SetCPUState(CPUState& cpu_state);
+    /* Testing */
+    struct CPUState {
+        uint16_t PCState;
+        uint8_t AState;
+        uint8_t XState;
+        uint8_t YState;
+        uint8_t SRState;
+        uint8_t SPState;
+    };
+    void setCPUState(CPUState state);
 
-    void Reset();
 
-    // ---- HELPER FUNCTIONS ----
-    [[nodiscard]] Word GetProgramCounter() const { return program_counter; };
-    [[nodiscard]] Byte GetAccumulator() const { return accumulator; };
-    [[nodiscard]] Byte GetXRegister() const { return x_register; };
-    [[nodiscard]] Byte GetYRegister() const { return y_register; };
-    [[nodiscard]] Byte GetStatusRegister() const { return status_register; };
-    [[nodiscard]] Byte GetStackPointer() const { return stack_pointer; };
-    static bool IsBit7Set(const Byte bit) { return bit & (1 << 7); };
+    /* Helper Functions */
+    int getProgramCounter() const { return PC; };
+    int getAccumulator() const { return A; };
+    int getXRegister() const { return X; };
+    int getYRegister() const { return Y; };
+    int getStatusRegister() const { return SR; };
+    int getStackPointer() const { return SP; };
 
    private:
     // Registers
-    Word program_counter;
-    Byte accumulator;
-    Byte x_register;
-    Byte y_register;
-    Byte status_register;
-    Byte stack_pointer;
-    
-    // Oprogram_counterode Table
-    struct Instruction {
-        const char* mnemonic;
-        void (*run)(CPU&);
-        Byte cycles;  // 0 = unimplemented
-    };
-    static const std::array<Instruction, 256>& table_();
+    uint16_t PC;
+    uint8_t A;
+    uint8_t X;
+    uint8_t Y;
+    uint8_t SR;
+    uint8_t SP;
 
-    void pushStack_(uint8_t data);
-    uint8_t popStack_();
+    // Bus
+    Bus* bus;
 
-    uint64_t clock_cycles{};
-    Bus* bus = nullptr;
+    void setCarryFlag_() { SR |= (1 << 0);}
+    void setZeroFlag_(){ SR |= (1 << 1);}
+    void setInterruptDisableFlag_(){ SR |= (1 << 2);}
+    void setDecimalModeFlag_(){ SR |= (1 << 3);}
+    void setOverflowFlag_(){ SR |= (1 << 6);}
+    void setNegativeFlag_(){ SR |= (1 << 7);}
 
-    bool page_crossed = false;
+    void clearCarryFlag_() { SR &= ~(1 << 0);}
+    void clearZeroFlag_(){ SR &= ~(1 << 1);}
+    void clearInterruptDisableFlag_() { SR &= ~(1 << 2);}
+    void clearDecimalModeFlag_() { SR &= ~(1 << 3);}
+    void clearOverflowFlag_() { SR &= ~(1 << 6);}
+    void clearNegativeFlag_() { SR &= ~(1 << 7);}
 
-    // ---- HELPER FUNCTIONS ----
-    void setCarryFlag_() { status_register |= (1 << 0);}
-    void setZeroFlag_(){ status_register |= (1 << 1);}
-    void setInterruptDisableFlag_(){ status_register |= (1 << 2);}
-    void setDecimalModeFlag_(){ status_register |= (1 << 3);}
-    void setOverflowFlag_(){ status_register |= (1 < 6);}
-    void setNegativeFlag_(){ status_register |= (1 < 7);}
+    /* Addressing Modes */
+    void IMM() {
+        effectiveAddr = PC++;
+    }
 
-    void clearCarryFlag_() { status_register |= ~(1 << 0);}
-    void clearZeroFlag_(){ status_register |= ~(1 << 1);}
-    void clearInterruptDisableFlag_() { status_register |= ~(1 << 2);}
-    void clearDecimalModeFlag_() { status_register |= ~(1 << 3);}
-    void clearOverflowFlag_() { status_register |= ~(1 << 6);}
-    void clearNegativeFlag_() { status_register |= ~(1 << 7);}
+    void ZPG() {
+        uint8_t addr = bus->readByte(PC++);
+        uint16_t base = 0x0000;
+        effectiveAddr = base + addr;
+    }
 
-    Address readAddress_();
+    void ZPX() {
+        uint8_t addr = bus->readByte(PC++);
+        addr += X;
+        uint16_t base = 0x0000;
+        effectiveAddr = base + addr;
+    }
 
+    void ZPY() {
+        uint8_t addr = bus->readByte(PC++);
+        addr += Y;
+        uint16_t base = 0x0000;
+        effectiveAddr = base + addr;
+    }
 
+    void ABS() {
+        uint8_t lo = bus->readByte(PC++);
+        uint8_t hi = bus->readByte(PC++);
+        effectiveAddr = (hi << 8) | lo;
+    }
+
+    void ABX() {
+        uint8_t lo = bus->readByte(PC++);
+        uint8_t hi = bus->readByte(PC++);
+        uint16_t base = (hi << 8) | lo;
+        effectiveAddr = base + X;
+
+        if ((effectiveAddr & 0xFF00) != (base & 0xFF00))
+            pageCrossed = true;
+    }
+
+    void ABY() {
+        uint8_t lo = bus->readByte(PC++);
+        uint8_t hi = bus->readByte(PC++);
+        uint16_t base = (hi << 8) | lo;
+        effectiveAddr = base + Y;
+
+        if ((effectiveAddr & 0xFF00) != (base & 0xFF00))
+            pageCrossed = true;
+    }
+
+    void IZX() {
+        uint8_t base = bus->readByte(PC++);
+        uint8_t addr = base + X;
+        uint8_t lo = bus->readByte(addr);
+        uint8_t hi = bus->readByte(static_cast<uint8_t>(addr + 1));
+        effectiveAddr = (hi << 8) | lo;
+    }
+
+    void IZY() {
+        uint8_t addr = bus->readByte(PC++);
+        uint8_t lo = bus->readByte(addr);
+        uint8_t hi = bus->readByte(static_cast<uint8_t>(addr + 1));
+        uint16_t base = (hi << 8) | lo;
+        effectiveAddr = base + Y;
+        if ((effectiveAddr & 0xFF00) != (base & 0xFF00))
+            pageCrossed = true;
+    }
+
+    void INY() {
+
+    }
+
+    /* Operations */
+    void LDA() {
+        A = bus->readByte(effectiveAddr);
+        if (A & 0x80)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
+
+        if (A == 0x00)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+    }
+
+    void LDX() {
+        X = bus->readByte(effectiveAddr);
+        if (X & 0x80)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
+
+        if (X == 0x00)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+    }
 };
 
 
-#endif //INC_6502_EMULATOR_CPU6502_H
+#endif //INC_6502_EMULATOR_CPU_H
