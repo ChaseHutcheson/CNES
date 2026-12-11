@@ -81,16 +81,24 @@ class CPU
     void clearNegativeFlag_() { SR &= ~(1 << 7);}
 
     /* Addressing Modes */
+    // Implicit
+    void IMP() {
+        effectiveAddr = 0;
+    }
+
+    // Immediate
     void IMM() {
         effectiveAddr = PC++;
     }
 
+    // ZeroPage
     void ZPG() {
         uint8_t addr = bus->readByte(PC++);
         uint16_t base = 0x0000;
         effectiveAddr = base + addr;
     }
 
+    // ZeroPage,X
     void ZPX() {
         uint8_t addr = bus->readByte(PC++);
         addr += X;
@@ -98,6 +106,7 @@ class CPU
         effectiveAddr = base + addr;
     }
 
+    // ZeroPage,Y
     void ZPY() {
         uint8_t addr = bus->readByte(PC++);
         addr += Y;
@@ -105,12 +114,14 @@ class CPU
         effectiveAddr = base + addr;
     }
 
+    // Absolute
     void ABS() {
         uint8_t lo = bus->readByte(PC++);
         uint8_t hi = bus->readByte(PC++);
         effectiveAddr = (hi << 8) | lo;
     }
 
+    // Absolute,X
     void ABX() {
         uint8_t lo = bus->readByte(PC++);
         uint8_t hi = bus->readByte(PC++);
@@ -121,6 +132,7 @@ class CPU
             pageCrossed = true;
     }
 
+    // Absolute,Y
     void ABY() {
         uint8_t lo = bus->readByte(PC++);
         uint8_t hi = bus->readByte(PC++);
@@ -131,6 +143,7 @@ class CPU
             pageCrossed = true;
     }
 
+    // Indexed-Indirect
     void IZX() {
         uint8_t base = bus->readByte(PC++);
         uint8_t addr = base + X;
@@ -139,6 +152,7 @@ class CPU
         effectiveAddr = (hi << 8) | lo;
     }
 
+    // Indirect-Indexed
     void IZY() {
         uint8_t addr = bus->readByte(PC++);
         uint8_t lo = bus->readByte(addr);
@@ -149,11 +163,8 @@ class CPU
             pageCrossed = true;
     }
 
-    void INY() {
-
-    }
-
     /* Operations */
+    // Load Accumulator
     void LDA() {
         A = bus->readByte(effectiveAddr);
         if (A & 0x80)
@@ -167,6 +178,7 @@ class CPU
             clearZeroFlag_();
     }
 
+    // Load X Register
     void LDX() {
         X = bus->readByte(effectiveAddr);
         if (X & 0x80)
@@ -178,6 +190,101 @@ class CPU
             setZeroFlag_();
         else
             clearZeroFlag_();
+    }
+
+    // Load Y Register
+    void LDY() {
+        Y = bus->readByte(effectiveAddr);
+        if (Y & 0x80)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
+
+        if (Y == 0x00)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+    }
+
+    // Decrement Memory
+    void DEC() {
+        uint8_t mem = bus->readByte(effectiveAddr);
+        uint8_t dec = mem - 1;
+        bus->writeByte(effectiveAddr, dec);
+
+        if (dec & 0x80)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
+
+        if (dec == 0x00)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+    }
+
+    // Decrement X Register
+    void DEX() {
+        X -= 1;
+
+        if (X & 0x80)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
+
+        if (X == 0x00)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+    }
+
+    // Decrement Y Register
+    void DEY() {
+        Y -= 1;
+
+        if (Y & 0x80)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
+
+        if (Y == 0x00)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+    }
+
+    // Add with Carry
+    void ADC() {
+        uint8_t operand = bus->readByte(effectiveAddr);
+        uint8_t previousA = A;
+        uint16_t sum = previousA + operand + (SR & 0x01);
+        uint8_t result = static_cast<uint8_t>(sum);
+        A = result;
+
+        if (sum != result)
+            setCarryFlag_();
+        else
+            clearCarryFlag_();
+
+        if ((operand & 0x80) == (previousA & 0x80)) {
+            uint8_t previousSign = (operand & 0x80);
+            if ((A & 0x80) != previousSign)
+                setOverflowFlag_();
+            else
+                clearOverflowFlag_();
+        } else
+            clearOverflowFlag_();
+
+        if (A & 0x80)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
+
+        if (A == 0x00)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+
     }
 };
 
