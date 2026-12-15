@@ -8,7 +8,6 @@
 #include "bus.h"
 #include <cstdint>
 #include <iostream>
-#include <ostream>
 
 class CPU
 {
@@ -47,12 +46,12 @@ class CPU
 
 
     /* Helper Functions */
-    int getProgramCounter() const { return PC; };
-    int getAccumulator() const { return A; };
-    int getXRegister() const { return X; };
-    int getYRegister() const { return Y; };
-    int getStatusRegister() const { return SR; };
-    int getStackPointer() const { return SP; };
+    uint16_t getProgramCounter() const { return PC; };
+    uint8_t getAccumulator() const { return A; };
+    uint8_t getXRegister() const { return X; };
+    uint8_t getYRegister() const { return Y; };
+    uint8_t getStatusRegister() const { return SR; };
+    uint8_t getStackPointer() const { return SP; };
 
    private:
     // Registers
@@ -66,24 +65,61 @@ class CPU
     // Bus
     Bus* bus;
 
+    void setZNFlags_(uint8_t value) {
+        // Set Zero Flag
+        if (value == 0x00) {
+            SR |= (1 << 1);
+        } else {
+            SR &= ~(1 << 1);
+        }
+
+        // Set Negative Flag
+        if (value & 0x80) {
+            SR |= (1 << 7);
+        } else {
+            SR &= ~(1 << 7);
+        }
+    }
+
     void setCarryFlag_() { SR |= (1 << 0);}
-    void setZeroFlag_(){ SR |= (1 << 1);}
-    void setInterruptDisableFlag_(){ SR |= (1 << 2);}
-    void setDecimalModeFlag_(){ SR |= (1 << 3);}
-    void setOverflowFlag_(){ SR |= (1 << 6);}
-    void setNegativeFlag_(){ SR |= (1 << 7);}
+    void setZeroFlag_() { SR |= (1 << 1);}
+    void setInterruptDisableFlag_() { SR |= (1 << 2);}
+    void setDecimalModeFlag_() { SR |= (1 << 3);}
+    void setBit4() { SR |= (1 << 4);}
+    void setBit5() { SR |= (1 << 5);}
+    void setOverflowFlag_() { SR |= (1 << 6);}
+    void setNegativeFlag_() { SR |= (1 << 7);}
 
     void clearCarryFlag_() { SR &= ~(1 << 0);}
-    void clearZeroFlag_(){ SR &= ~(1 << 1);}
+    void clearZeroFlag_() { SR &= ~(1 << 1);}
     void clearInterruptDisableFlag_() { SR &= ~(1 << 2);}
     void clearDecimalModeFlag_() { SR &= ~(1 << 3);}
+    void clearBit4() { SR &= ~(1 << 4);}
+    void clearBit5() { SR &= ~(1 << 5);}
     void clearOverflowFlag_() { SR &= ~(1 << 6);}
     void clearNegativeFlag_() { SR &= ~(1 << 7);}
 
-    /* Addressing Modes */
+    void pushStack(uint8_t byte) {
+        bus->writeByte(0x0100 + SP, byte);
+        SP--;
+    }
+
+    uint8_t popStack() {
+        SP++;
+        return bus->readByte(0x0100 + SP);
+    }
+
+    /**************************
+     *    ADDRESSING MODES    *
+     **************************/
     // Implicit
     void IMP() {
         effectiveAddr = 0;
+    }
+
+    // Accumulator
+    void ACC() {
+
     }
 
     // Immediate
@@ -112,6 +148,12 @@ class CPU
         addr += Y;
         uint16_t base = 0x0000;
         effectiveAddr = base + addr;
+    }
+
+    // Relative
+    void REL() {
+        int8_t offset = bus->readByte(PC++);
+        effectiveAddr = PC + offset;
     }
 
     // Absolute
@@ -143,6 +185,10 @@ class CPU
             pageCrossed = true;
     }
 
+    void IND() {
+
+    }
+
     // Indexed-Indirect
     void IZX() {
         uint8_t base = bus->readByte(PC++);
@@ -163,97 +209,120 @@ class CPU
             pageCrossed = true;
     }
 
-    /* Operations */
-    // Load Accumulator
+
+    /**********************
+     *    INSTRUCTIONS    *
+     **********************/
+    // Load and Store Operations
     void LDA() {
         A = bus->readByte(effectiveAddr);
-        if (A & 0x80)
-            setNegativeFlag_();
-        else
-            clearNegativeFlag_();
-
-        if (A == 0x00)
-            setZeroFlag_();
-        else
-            clearZeroFlag_();
+        setZNFlags_(A);
     }
 
-    // Load X Register
     void LDX() {
         X = bus->readByte(effectiveAddr);
-        if (X & 0x80)
-            setNegativeFlag_();
-        else
-            clearNegativeFlag_();
-
-        if (X == 0x00)
-            setZeroFlag_();
-        else
-            clearZeroFlag_();
+        setZNFlags_(X);
     }
 
-    // Load Y Register
     void LDY() {
         Y = bus->readByte(effectiveAddr);
-        if (Y & 0x80)
-            setNegativeFlag_();
-        else
-            clearNegativeFlag_();
-
-        if (Y == 0x00)
-            setZeroFlag_();
-        else
-            clearZeroFlag_();
+        setZNFlags_(Y);
     }
 
-    // Decrement Memory
-    void DEC() {
-        uint8_t mem = bus->readByte(effectiveAddr);
-        uint8_t dec = mem - 1;
-        bus->writeByte(effectiveAddr, dec);
-
-        if (dec & 0x80)
-            setNegativeFlag_();
-        else
-            clearNegativeFlag_();
-
-        if (dec == 0x00)
-            setZeroFlag_();
-        else
-            clearZeroFlag_();
+    void STA() {
+        bus->writeByte(effectiveAddr, A);
     }
 
-    // Decrement X Register
-    void DEX() {
-        X -= 1;
-
-        if (X & 0x80)
-            setNegativeFlag_();
-        else
-            clearNegativeFlag_();
-
-        if (X == 0x00)
-            setZeroFlag_();
-        else
-            clearZeroFlag_();
+    void STX() {
+        bus->writeByte(effectiveAddr, X);
     }
 
-    // Decrement Y Register
-    void DEY() {
-        Y -= 1;
-
-        if (Y & 0x80)
-            setNegativeFlag_();
-        else
-            clearNegativeFlag_();
-
-        if (Y == 0x00)
-            setZeroFlag_();
-        else
-            clearZeroFlag_();
+    void STY() {
+        bus->writeByte(effectiveAddr, Y);
     }
 
-    // Add with Carry
+
+    // Register Transfers
+    void TAX() {
+        X = A;
+        setZNFlags_(X);
+    }
+
+    void TAY() {
+        Y = A;
+        setZNFlags_(Y);
+    }
+
+    void TXA() {
+        A = X;
+        setZNFlags_(A);
+    }
+
+    void TYA() {
+        A = Y;
+        setZNFlags_(A);
+    }
+
+
+    // Stack Operations
+    void TSX() {
+        X = SP;
+        setZNFlags_(X);
+    }
+
+    void TXS() {
+        SP = X;
+    }
+
+    void PHA() {
+        pushStack(A);
+    }
+
+    void PHP() {
+        uint8_t statusCopy = SR;
+        statusCopy |= (1 << 4);
+        statusCopy |= (1 << 5);
+        pushStack(statusCopy);
+    }
+
+    void PLA() {
+        A = popStack();
+        setZNFlags_(A);
+    }
+
+    void PLP() {
+        uint8_t pulled = popStack();
+        SR = (pulled & 0xCF) | (SR & 0x30);
+    }
+
+
+    // Logical
+    void AND() {
+        A = bus->readByte(effectiveAddr) & A;
+        setZNFlags_(A);
+    }
+
+    void EOR() {
+        A = A ^ bus->readByte(effectiveAddr);
+        setZNFlags_(A);
+    }
+
+    void ORA() {
+        A = A | bus->readByte(effectiveAddr);
+        setZNFlags_(A);
+    }
+
+    void BIT() {
+        uint8_t operand = bus->readByte(effectiveAddr);
+        uint8_t result = A & operand;
+
+        setZNFlags_(result);
+        SR = ((SR & ~(1 << 6)) | (operand & (1 << 6)));
+        SR = ((SR & ~(1 << 7)) | (operand & (1 << 7)));
+    }
+
+
+    // Arithmetic
     void ADC() {
         uint8_t operand = bus->readByte(effectiveAddr);
         uint8_t previousA = A;
@@ -275,17 +344,240 @@ class CPU
         } else
             clearOverflowFlag_();
 
-        if (A & 0x80)
-            setNegativeFlag_();
-        else
-            clearNegativeFlag_();
-
-        if (A == 0x00)
-            setZeroFlag_();
-        else
-            clearZeroFlag_();
+        setZNFlags_(A);
 
     }
+
+    void SUB() {
+
+    }
+
+    void CMP() {
+
+    }
+
+    void CPX() {
+
+    }
+
+    void CPY() {
+
+    }
+
+    // Increments and Decrements
+    void INC() {
+
+    }
+
+    void INX() {
+
+    }
+
+    void INY() {
+
+    }
+
+    void DEC() {
+        uint8_t mem = bus->readByte(effectiveAddr);
+        uint8_t dec = mem - 1;
+
+        bus->writeByte(effectiveAddr, dec);
+        setZNFlags_(dec);
+    }
+
+    void DEX() {
+        X -= 1;
+        setZNFlags_(X);
+    }
+
+    void DEY() {
+        Y -= 1;
+        setZNFlags_(Y);
+    }
+
+
+    // Shifts
+    void ASL() {
+
+    }
+
+    void LSR() {
+
+    }
+
+    void ROL() {
+
+    }
+
+    void ROR() {
+
+    }
+
+
+    // Jumps and Calls
+    void JMP() {
+
+    }
+
+    void JSR() {
+
+    }
+
+    void RTS() {
+
+    }
+
+
+    // Branches
+    void BCC() {
+        if ((SR & (1 << 0)) == 0) {
+            cycleCount++;
+
+            if ((effectiveAddr & 0xFF00) != (PC & 0xFF00)) {
+                cycleCount++;
+                pageCrossed = true;
+            }
+
+            PC = effectiveAddr;
+        }
+    }
+
+    void BCS() {
+        if (SR & (1 << 0)) {
+            cycleCount++;
+
+            if ((effectiveAddr & 0xFF00) != (PC & 0xFF00)) {
+                cycleCount++;
+                pageCrossed = true;
+            }
+
+            PC = effectiveAddr;
+        }
+    }
+
+    void BEQ() {
+        if (SR & (1 << 1)) {
+            cycleCount++;
+
+            if ((effectiveAddr & 0xFF00) != (PC & 0xFF00)) {
+                cycleCount++;
+                pageCrossed = true;
+            }
+
+            PC = effectiveAddr;
+        }
+    }
+
+    void BMI() {
+        if ((SR & (1 << 7))) {
+            cycleCount++;
+
+            if ((effectiveAddr & 0xFF00) != (PC & 0xFF00)) {
+                cycleCount++;
+                pageCrossed = true;
+            }
+
+            PC = effectiveAddr;
+        }
+    }
+
+    void BNE() {
+        if ((SR & (1 << 1)) == 0) {
+            cycleCount++;
+
+            if ((effectiveAddr & 0xFF00) != (PC & 0xFF00)) {
+                cycleCount++;
+                pageCrossed = true;
+            }
+
+            PC = effectiveAddr;
+        }
+    }
+
+    void BPL() {
+        if ((SR & (1 << 7)) == 0) {
+            cycleCount++;
+
+            if ((effectiveAddr & 0xFF00) != (PC & 0xFF00)) {
+                cycleCount++;
+                pageCrossed = true;
+            }
+
+            PC = effectiveAddr;
+        }
+    }
+
+    void BVC() {
+        if ((SR & (1 << 6)) == 0) {
+            cycleCount++;
+
+            if ((effectiveAddr & 0xFF00) != (PC & 0xFF00)) {
+                cycleCount++;
+                pageCrossed = true;
+            }
+
+            PC = effectiveAddr;
+        }
+    }
+
+    void BVS() {
+        if ((SR & (1 << 6))) {
+            cycleCount++;
+
+            if ((effectiveAddr & 0xFF00) != (PC & 0xFF00)) {
+                cycleCount++;
+                pageCrossed = true;
+            }
+
+            PC = effectiveAddr;
+        }
+    }
+
+
+    // Status Flag Changes
+    void CLC() {
+
+    }
+
+    void CLD() {
+
+    }
+
+    void CLI() {
+
+    }
+
+    void CLV() {
+
+    }
+
+    void SEC() {
+
+    }
+
+    void SED() {
+
+    }
+
+    void SEI() {
+
+    }
+
+
+    // System Functions
+    void BRK() {
+
+    }
+
+    void NOP() {
+
+    }
+
+    void RTI() {
+
+    }
+
+
 };
 
 
