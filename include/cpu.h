@@ -119,7 +119,7 @@ class CPU
 
     // Accumulator
     void ACC() {
-
+        
     }
 
     // Immediate
@@ -345,36 +345,109 @@ class CPU
             clearOverflowFlag_();
 
         setZNFlags_(A);
-
     }
 
-    void SUB() {
+    void SBC() {
+        uint8_t operand = bus->readByte(effectiveAddr);
+        uint8_t previousA = A;
+        uint16_t diff = previousA - operand - ((SR & 0x01) ? 0 : 1);
+        uint8_t result = static_cast<uint8_t>(diff);
+        A = result;
 
+        if (diff == result)
+            setCarryFlag_();
+        else
+            clearCarryFlag_();
+
+        if ((operand & 0x80) != (previousA & 0x80)) {
+            uint8_t previousSign = (operand & 0x80);
+            if ((A & 0x80) == previousSign)
+                setOverflowFlag_();
+            else
+                clearOverflowFlag_();
+        } else
+            clearOverflowFlag_();
+
+        setZNFlags_(A);
     }
 
     void CMP() {
+        uint8_t operand = bus->readByte(effectiveAddr);
+        uint8_t result = A - operand;
 
+        if (A >= operand)
+            setCarryFlag_();
+        else
+            clearCarryFlag_();
+
+        if (A == operand)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+
+        if (result >> 7)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
     }
 
     void CPX() {
+        uint8_t operand = bus->readByte(effectiveAddr);
+        uint8_t result = X - operand;
 
+        if (X >= operand)
+            setCarryFlag_();
+        else
+            clearCarryFlag_();
+
+        if (X == operand)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+
+        if (result >> 7)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
     }
 
     void CPY() {
+        uint8_t operand = bus->readByte(effectiveAddr);
+        uint8_t result = Y - operand;
 
+        if (Y >= operand)
+            setCarryFlag_();
+        else
+            clearCarryFlag_();
+
+        if (Y == operand)
+            setZeroFlag_();
+        else
+            clearZeroFlag_();
+
+        if (result >> 7)
+            setNegativeFlag_();
+        else
+            clearNegativeFlag_();
     }
 
     // Increments and Decrements
     void INC() {
+        uint8_t mem = bus->readByte(effectiveAddr);
+        uint8_t dec = mem + 1;
 
+        bus->writeByte(effectiveAddr, dec);
+        setZNFlags_(dec);
     }
 
     void INX() {
-
+        X += 1;
+        setZNFlags_(X);
     }
 
     void INY() {
-
+        Y += 1;
+        setZNFlags_(Y);
     }
 
     void DEC() {
