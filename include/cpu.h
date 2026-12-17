@@ -18,8 +18,10 @@ class CPU
     size_t cycleCount = 0;
     bool pageCrossed = false;
     uint16_t effectiveAddr;
+    bool halted = false;
 
     void step();
+    void run();
     void reset();
 
 
@@ -64,6 +66,9 @@ class CPU
 
     // Bus
     Bus* bus;
+
+    // State
+    bool accumulatorMode = false;
 
     void setZNFlags_(uint8_t value) {
         // Set Zero Flag
@@ -119,7 +124,7 @@ class CPU
 
     // Accumulator
     void ACC() {
-        
+        accumulatorMode = true;
     }
 
     // Immediate
@@ -185,8 +190,13 @@ class CPU
             pageCrossed = true;
     }
 
+    // Indirect
     void IND() {
-
+        uint8_t lo = bus->readByte(PC++);
+        uint8_t hi = bus->readByte(PC++);
+        uint8_t baseLO = bus->readByte((hi << 8) | lo);
+        uint8_t baseHI = bus->readByte((hi << 8) | static_cast<uint8_t>(lo + 1));
+        effectiveAddr = baseHI << 8 | baseLO;
     }
 
     // Indexed-Indirect
@@ -471,33 +481,123 @@ class CPU
 
     // Shifts
     void ASL() {
+        bool carry = false;
+        if (accumulatorMode) {
+            if ((A & 0x80) >> 7) {
+                carry = true;
+            }
+            A = A << 1;
+            setZNFlags_(A);
+            accumulatorMode = false;
+        } else {
+            uint8_t operand = bus->readByte(effectiveAddr);
+            if ((operand & 0x80) >> 7) {
+                carry = true;
+            }
 
+            uint8_t result = operand << 1;
+            bus->writeByte(effectiveAddr, result);
+            setZNFlags_(result);
+        }
+
+        clearCarryFlag_();
+        if (carry)
+            setCarryFlag_();
     }
 
     void LSR() {
+        bool carry = false;
+        if (accumulatorMode) {
+            if (A & 0x01) {
+                carry = true;
+            }
+            A = A >> 1;
+            setZNFlags_(A);
+            accumulatorMode = false;
+        } else {
+            uint8_t operand = bus->readByte(effectiveAddr);
+            if (operand & 0x01) {
+                carry = true;
+            }
 
+            uint8_t result = operand >> 1;
+            bus->writeByte(effectiveAddr, result);
+            setZNFlags_(result);
+        }
+
+        clearCarryFlag_();
+        if (carry)
+            setCarryFlag_();
     }
 
     void ROL() {
+        uint8_t oldCarry = (SR & 0x01);
+        bool carry = false;
+        if (accumulatorMode) {
+            if (A & 0x80) {
+                carry = true;
+            }
+            A = (A << 1) | oldCarry;
+            setZNFlags_(A);
+            accumulatorMode = false;
+        } else {
+            uint8_t operand = bus->readByte(effectiveAddr);
+            if (operand & 0x80) {
+                carry = true;
+            }
 
+            uint8_t result = (operand << 1) | oldCarry;
+            bus->writeByte(effectiveAddr, result);
+            setZNFlags_(result);
+        }
+
+        clearCarryFlag_();
+        if (carry)
+            setCarryFlag_();
     }
 
     void ROR() {
+        uint8_t oldCarry = (SR & 0x01);
+        bool carry = false;
+        if (accumulatorMode) {
+            if (A & 0x01) {
+                carry = true;
+            }
+            A = (oldCarry << 7) | (A >> 1);
+            setZNFlags_(A);
+            accumulatorMode = false;
+        } else {
+            uint8_t operand = bus->readByte(effectiveAddr);
+            if (operand & 0x01) {
+                carry = true;
+            }
 
+            uint8_t result = (oldCarry << 7) | (operand >> 1);
+            bus->writeByte(effectiveAddr, result);
+            setZNFlags_(result);
+        }
+
+        clearCarryFlag_();
+        if (carry)
+            setCarryFlag_();
     }
 
 
     // Jumps and Calls
     void JMP() {
-
+        PC = effectiveAddr;
     }
 
     void JSR() {
-
+        pushStack(static_cast<uint8_t>((PC - 1) >> 8));
+        pushStack(static_cast<uint8_t>(PC - 1));
+        PC = effectiveAddr;
     }
 
     void RTS() {
-
+        uint8_t lo = popStack();
+        uint8_t hi = popStack();
+        PC = (hi << 8 | lo) + 1;
     }
 
 
@@ -609,47 +709,62 @@ class CPU
 
     // Status Flag Changes
     void CLC() {
-
+        clearCarryFlag_();
     }
 
     void CLD() {
-
+        clearDecimalModeFlag_();
     }
 
     void CLI() {
-
+        clearInterruptDisableFlag_();
     }
 
     void CLV() {
-
+        clearOverflowFlag_();
     }
 
     void SEC() {
-
+        setCarryFlag_();
     }
 
     void SED() {
-
+        setDecimalModeFlag_();
     }
 
     void SEI() {
-
+        setInterruptDisableFlag_();
     }
 
 
     // System Functions
     void BRK() {
-
+        pushStack(static_cast<uint8_t>((PC + 1) >> 8));
+        pushStack(static_cast<uint8_t>(PC + 1));
+        pushStack(SR | 0x30);
+        setInterruptDisableFlag_();
+        uint8_t pcLO = bus->readByte(0xFFFE);
+        uint8_t pcHI = bus->readByte(0xFFFF);
+        PC = pcHI << 8 | pcLO;
     }
 
     void NOP() {
-
     }
 
     void RTI() {
+        uint8_t newStatus = popStack();
+        uint8_t pcLO = popStack();
+        uint8_t pcHI = popStack();
 
+        SR = (newStatus & ~0x30) | (SR & 0x30);
+        PC = (pcHI << 8) | pcLO;
     }
 
+    /******************************
+     *    ILLEGAL INSTRUCTIONS    *
+     ******************************/
+
+    
 
 };
 

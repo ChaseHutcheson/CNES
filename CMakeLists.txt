@@ -10,6 +10,7 @@ add_executable(CNES
         src/cpu.cpp
         main.cpp
 )
+target_link_options(CNES PRIVATE -static)
 target_include_directories(CNES PRIVATE include)
 target_compile_features(CNES PRIVATE cxx_std_20)
 
