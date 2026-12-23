@@ -17,7 +17,10 @@ target_compile_features(CNES PRIVATE cxx_std_20)
 include(FetchContent)
 
 # JSON LIB
-FetchContent_Declare(json URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz)
+FetchContent_Declare(
+  json
+  URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+)
 FetchContent_MakeAvailable(json)
 
 target_link_libraries(CNES PRIVATE nlohmann_json::nlohmann_json)

@@ -1,55 +1,52 @@
-#include "bus.h"
 #include "cpu.h"
+#include "bus.h"
 
-
-CPU::CPU(Bus* mem) {
-    this->bus = mem;
-}
+CPU::CPU(Bus *mem) { this->bus = mem; }
 
 void CPU::setCPUState(CPU::CPUState state) {
-    PC = state.PCState;
-    A = state.AState;
-    X = state.XState;
-    Y = state.YState;
-    SR = state.SRState;
-    SP = state.SPState;
+  PC = state.PCState;
+  A = state.AState;
+  X = state.XState;
+  Y = state.YState;
+  SR = state.SRState;
+  SP = state.SPState;
 }
 
 void CPU::step() {
-    uint8_t opcode = bus->readByte(PC++);
-    Instruction instruction = table[opcode];
-    if (instruction.operation == nullptr || instruction.addrMode == nullptr) {   // use your field names
-        std::cerr << "Unimplemented opcode 0x" << std::hex << int(opcode)
-                  << " at PC 0x" << (PC - 1) << std::dec << '\n';
-        halted = true;
-        return;
-    }
-    (this->*instruction.addrMode)();
-    (this->*instruction.operation)();
-    cycleCount += instruction.cycles;
-    if (pageCrossed == true && instruction.pageCrossing == true) {
-        cycleCount += 1;
-    }
-    pageCrossed = false;
+  uint8_t opcode = bus->readByte(PC++);
+  Instruction instruction = table[opcode];
+  if (instruction.operation == nullptr || instruction.addrMode == nullptr) {
+    std::cerr << "Unimplemented opcode 0x" << std::hex << int(opcode)
+              << " at PC 0x" << (PC - 1) << std::dec << '\n';
+    halted = false;
+    return;
+  }
+  (this->*instruction.addrMode)();
+  (this->*instruction.operation)();
+  cycleCount += instruction.cycles;
+  if (pageCrossed == true && instruction.pageCrossing == true) {
+    cycleCount += 1;
+  }
+  pageCrossed = false;
 }
 
 void CPU::run() {
-    while (cycleCount < UINT16_MAX && !halted) {
-        step();
-    }
+  while (cycleCount < UINT16_MAX && !halted) {
+    step();
+  }
 }
 
 void CPU::reset() {
-    cycleCount = 0;
-    pageCrossed = false;
-    setCPUState(CPUState {
-        .PCState = 0x00,
-        .AState = 0x00,
-        .XState = 0x00,
-        .YState = 0x00,
-        .SRState = 0x00,
-        .SPState = 0xFF,
-    });
+  cycleCount = 0;
+  pageCrossed = false;
+  setCPUState(CPUState{
+      .PCState = 0x00,
+      .AState = 0x00,
+      .XState = 0x00,
+      .YState = 0x00,
+      .SRState = 0x00,
+      .SPState = 0xFF,
+  });
 }
 
 const CPU::Instruction CPU::table[256] = {
@@ -57,7 +54,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x01 */ {"ORA", &CPU::IZX, &CPU::ORA, 6},
     /* 0x02 */ {},
     /* 0x03 */ {},
-    /* 0x04 */ {},
+    /* 0x04 */ {"NOP", &CPU::ZPG, &CPU::NOP, 3}, // Illegal
     /* 0x05 */ {"ORA", &CPU::ZPG, &CPU::ORA, 3},
     /* 0x06 */ {"ASL", &CPU::ZPG, &CPU::ASL, 5},
     /* 0x07 */ {},
@@ -65,7 +62,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x09 */ {"ORA", &CPU::IMM, &CPU::ORA, 2},
     /* 0x0A */ {"ASL", &CPU::ACC, &CPU::ASL, 2},
     /* 0x0B */ {},
-    /* 0x0C */ {},
+    /* 0x0C */ {"NOP", &CPU::ABS, &CPU::NOP, 4}, // Illegal
     /* 0x0D */ {"ORA", &CPU::ABS, &CPU::ORA, 4},
     /* 0x0E */ {"ASL", &CPU::ABS, &CPU::ASL, 6},
     /* 0x0F */ {},
@@ -73,13 +70,13 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x11 */ {"ORA", &CPU::IZY, &CPU::ORA, 5, true},
     /* 0x12 */ {},
     /* 0x13 */ {},
-    /* 0x14 */ {},
+    /* 0x14 */ {"NOP", &CPU::ZPX, &CPU::NOP, 4}, // Illegal
     /* 0x15 */ {"ORA", &CPU::ZPX, &CPU::ORA, 4},
     /* 0x16 */ {"ASL", &CPU::ZPX, &CPU::ASL, 6},
     /* 0x17 */ {},
     /* 0x18 */ {"CLC", &CPU::IMP, &CPU::CLC, 2},
     /* 0x19 */ {"ORA", &CPU::ABY, &CPU::ORA, 4, true},
-    /* 0x1A */ {},
+    /* 0x1A */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0x1B */ {},
     /* 0x1C */ {},
     /* 0x1D */ {"ORA", &CPU::ABX, &CPU::ORA, 4, true},
@@ -105,13 +102,13 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x31 */ {"AND", &CPU::IZY, &CPU::AND, 5, true},
     /* 0x32 */ {},
     /* 0x33 */ {},
-    /* 0x34 */ {},
+    /* 0x34 */ {"NOP", &CPU::ZPX, &CPU::NOP, 4}, // Illegal
     /* 0x35 */ {"AND", &CPU::ZPX, &CPU::AND, 4},
     /* 0x36 */ {"ROL", &CPU::ZPX, &CPU::ROL, 6},
     /* 0x37 */ {},
     /* 0x38 */ {"SEC", &CPU::IMP, &CPU::SEC, 2},
     /* 0x39 */ {"AND", &CPU::ABY, &CPU::AND, 4, true},
-    /* 0x3A */ {},
+    /* 0x3A */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0x3B */ {},
     /* 0x3C */ {},
     /* 0x3D */ {"AND", &CPU::ABX, &CPU::AND, 4, true},
@@ -121,7 +118,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x41 */ {"EOR", &CPU::IZX, &CPU::EOR, 6},
     /* 0x42 */ {},
     /* 0x43 */ {},
-    /* 0x44 */ {},
+    /* 0x44 */ {"NOP", &CPU::ZPG, &CPU::NOP, 3}, // Illegal
     /* 0x45 */ {"EOR", &CPU::ZPG, &CPU::EOR, 3},
     /* 0x46 */ {"LSR", &CPU::ZPG, &CPU::LSR, 5},
     /* 0x47 */ {},
@@ -137,13 +134,13 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x51 */ {"EOR", &CPU::IZY, &CPU::EOR, 5, true},
     /* 0x52 */ {},
     /* 0x53 */ {},
-    /* 0x54 */ {},
+    /* 0x54 */ {"NOP", &CPU::ZPX, &CPU::NOP, 4}, // Illegal
     /* 0x55 */ {"EOR", &CPU::ZPX, &CPU::EOR, 4},
     /* 0x56 */ {"LSR", &CPU::ZPX, &CPU::LSR, 6},
     /* 0x57 */ {},
     /* 0x58 */ {"CLI", &CPU::IMP, &CPU::CLI, 2},
     /* 0x59 */ {"EOR", &CPU::ABY, &CPU::EOR, 4, true},
-    /* 0x5A */ {},
+    /* 0x5A */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0x5B */ {},
     /* 0x5C */ {},
     /* 0x5D */ {"EOR", &CPU::ABX, &CPU::EOR, 4, true},
@@ -153,7 +150,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x61 */ {"ADC", &CPU::IZX, &CPU::ADC, 6},
     /* 0x62 */ {},
     /* 0x63 */ {},
-    /* 0x64 */ {},
+    /* 0x64 */ {"NOP", &CPU::ZPG, &CPU::NOP, 3}, // Illegal
     /* 0x65 */ {"ADC", &CPU::ZPG, &CPU::ADC, 3},
     /* 0x66 */ {"ROR", &CPU::ZPG, &CPU::ROR, 5},
     /* 0x67 */ {},
@@ -169,13 +166,13 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x71 */ {"ADC", &CPU::IZY, &CPU::ADC, 5, true},
     /* 0x72 */ {},
     /* 0x73 */ {},
-    /* 0x74 */ {},
+    /* 0x74 */ {"NOP", &CPU::ZPX, &CPU::NOP, 4}, // Illegal
     /* 0x75 */ {"ADC", &CPU::ZPX, &CPU::ADC, 4},
     /* 0x76 */ {"ROR", &CPU::ZPX, &CPU::ROR, 6},
     /* 0x77 */ {},
     /* 0x78 */ {"SEI", &CPU::IMP, &CPU::SEI, 2},
     /* 0x79 */ {"ADC", &CPU::ABY, &CPU::ADC, 4, true},
-    /* 0x7A */ {},
+    /* 0x7A */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0x7B */ {},
     /* 0x7C */ {},
     /* 0x7D */ {"ADC", &CPU::ABX, &CPU::ADC, 4, true},
@@ -265,13 +262,13 @@ const CPU::Instruction CPU::table[256] = {
     /* 0xD1 */ {"CMP", &CPU::IZY, &CPU::CMP, 5, true},
     /* 0xD2 */ {},
     /* 0xD3 */ {},
-    /* 0xD4 */ {},
+    /* 0xD4 */ {"NOP", &CPU::ZPX, &CPU::NOP, 4}, // Illegal
     /* 0xD5 */ {"CMP", &CPU::ZPX, &CPU::CMP, 4},
     /* 0xD6 */ {"DEC", &CPU::ZPX, &CPU::DEC, 6},
     /* 0xD7 */ {},
     /* 0xD8 */ {"CLD", &CPU::IMP, &CPU::CLD, 2},
     /* 0xD9 */ {"CMP", &CPU::ABY, &CPU::CMP, 4, true},
-    /* 0xDA */ {},
+    /* 0xDA */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0xDB */ {},
     /* 0xDC */ {},
     /* 0xDD */ {"CMP", &CPU::ABX, &CPU::CMP, 4, true},
@@ -297,13 +294,13 @@ const CPU::Instruction CPU::table[256] = {
     /* 0xF1 */ {"SBC", &CPU::IZY, &CPU::SBC, 5, true},
     /* 0xF2 */ {},
     /* 0xF3 */ {},
-    /* 0xF4 */ {},
+    /* 0xF4 */ {"NOP", &CPU::ZPX, &CPU::NOP, 4}, // Illegal
     /* 0xF5 */ {"SBC", &CPU::ZPX, &CPU::SBC, 4},
     /* 0xF6 */ {"INC", &CPU::ZPX, &CPU::INC, 6},
     /* 0xF7 */ {},
     /* 0xF8 */ {"SED", &CPU::IMP, &CPU::SED, 2},
     /* 0xF9 */ {"SBC", &CPU::ABY, &CPU::SBC, 4, true},
-    /* 0xFA */ {},
+    /* 0xFA */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0xFB */ {},
     /* 0xFC */ {},
     /* 0xFD */ {"SBC", &CPU::ABX, &CPU::SBC, 4, true},
