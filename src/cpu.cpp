@@ -1,5 +1,6 @@
 #include "cpu.h"
 #include "bus.h"
+#include <iostream>
 
 CPU::CPU(Bus *mem) { this->bus = mem; }
 
@@ -78,7 +79,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x19 */ {"ORA", &CPU::ABY, &CPU::ORA, 4, true},
     /* 0x1A */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0x1B */ {},
-    /* 0x1C */ {},
+    /* 0x1C */ {"NOP", &CPU::ABX, &CPU::NOP, 4, true}, // Illegal
     /* 0x1D */ {"ORA", &CPU::ABX, &CPU::ORA, 4, true},
     /* 0x1E */ {"ASL", &CPU::ABX, &CPU::ASL, 7},
     /* 0x1F */ {},
@@ -110,7 +111,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x39 */ {"AND", &CPU::ABY, &CPU::AND, 4, true},
     /* 0x3A */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0x3B */ {},
-    /* 0x3C */ {},
+    /* 0x3C */ {"NOP", &CPU::ABX, &CPU::NOP, 4, true}, // Illegal
     /* 0x3D */ {"AND", &CPU::ABX, &CPU::AND, 4, true},
     /* 0x3E */ {"ROL", &CPU::ABX, &CPU::ROL, 7},
     /* 0x3F */ {},
@@ -142,7 +143,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x59 */ {"EOR", &CPU::ABY, &CPU::EOR, 4, true},
     /* 0x5A */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0x5B */ {},
-    /* 0x5C */ {},
+    /* 0x5C */ {"NOP", &CPU::ABX, &CPU::NOP, 4, true}, // Illegal
     /* 0x5D */ {"EOR", &CPU::ABX, &CPU::EOR, 4, true},
     /* 0x5E */ {"LSR", &CPU::ABX, &CPU::LSR, 7},
     /* 0x5F */ {},
@@ -174,26 +175,26 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x79 */ {"ADC", &CPU::ABY, &CPU::ADC, 4, true},
     /* 0x7A */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0x7B */ {},
-    /* 0x7C */ {},
+    /* 0x7C */ {"NOP", &CPU::ABX, &CPU::NOP, 4, true}, // Illegal
     /* 0x7D */ {"ADC", &CPU::ABX, &CPU::ADC, 4, true},
     /* 0x7E */ {"ROR", &CPU::ABX, &CPU::ROR, 7},
     /* 0x7F */ {},
-    /* 0x80 */ {},
+    /* 0x80 */ {"NOP", &CPU::IMM, &CPU::NOP, 2}, // Illegal
     /* 0x81 */ {"STA", &CPU::IZX, &CPU::STA, 6},
-    /* 0x82 */ {},
-    /* 0x83 */ {},
+    /* 0x82 */ {"NOP", &CPU::IMM, &CPU::NOP, 2}, // Illegal
+    /* 0x83 */ {"SAX", &CPU::IZX, &CPU::SAX, 6}, // Illegal
     /* 0x84 */ {"STY", &CPU::ZPG, &CPU::STY, 3},
     /* 0x85 */ {"STA", &CPU::ZPG, &CPU::STA, 3},
     /* 0x86 */ {"STX", &CPU::ZPG, &CPU::STX, 3},
-    /* 0x87 */ {},
+    /* 0x87 */ {"SAX", &CPU::ZPG, &CPU::SAX, 3}, // Illegal
     /* 0x88 */ {"DEY", &CPU::IMP, &CPU::DEY, 2},
-    /* 0x89 */ {},
+    /* 0x89 */ {"NOP", &CPU::IMM, &CPU::NOP, 2}, // Illegal
     /* 0x8A */ {"TXA", &CPU::IMP, &CPU::TXA, 2},
     /* 0x8B */ {},
     /* 0x8C */ {"STY", &CPU::ABS, &CPU::STY, 4},
     /* 0x8D */ {"STA", &CPU::ABS, &CPU::STA, 4},
     /* 0x8E */ {"STX", &CPU::ABS, &CPU::STX, 4},
-    /* 0x8F */ {},
+    /* 0x8F */ {"SAX", &CPU::ABS, &CPU::SAX, 4}, // Illegal
     /* 0x90 */ {"BCC", &CPU::REL, &CPU::BCC, 2},
     /* 0x91 */ {"STA", &CPU::IZY, &CPU::STA, 6},
     /* 0x92 */ {},
@@ -201,7 +202,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0x94 */ {"STY", &CPU::ZPX, &CPU::STY, 4},
     /* 0x95 */ {"STA", &CPU::ZPX, &CPU::STA, 4},
     /* 0x96 */ {"STX", &CPU::ZPY, &CPU::STX, 4},
-    /* 0x97 */ {},
+    /* 0x97 */ {"SAX", &CPU::ZPY, &CPU::SAX, 4}, // Illegal
     /* 0x98 */ {"TYA", &CPU::IMP, &CPU::TYA, 2},
     /* 0x99 */ {"STA", &CPU::ABY, &CPU::STA, 5},
     /* 0x9A */ {"TXS", &CPU::IMP, &CPU::TXS, 2},
@@ -213,11 +214,11 @@ const CPU::Instruction CPU::table[256] = {
     /* 0xA0 */ {"LDY", &CPU::IMM, &CPU::LDY, 2},
     /* 0xA1 */ {"LDA", &CPU::IZX, &CPU::LDA, 6},
     /* 0xA2 */ {"LDX", &CPU::IMM, &CPU::LDX, 2},
-    /* 0xA3 */ {},
+    /* 0xA3 */ {"LAX", &CPU::IZX, &CPU::LAX, 6}, // Illegal
     /* 0xA4 */ {"LDY", &CPU::ZPG, &CPU::LDY, 3},
     /* 0xA5 */ {"LDA", &CPU::ZPG, &CPU::LDA, 3},
     /* 0xA6 */ {"LDA", &CPU::ZPG, &CPU::LDX, 3},
-    /* 0xA7 */ {},
+    /* 0xA7 */ {"LAX", &CPU::ZPG, &CPU::LAX, 3}, // Illegal
     /* 0xA8 */ {"TAY", &CPU::IMP, &CPU::TAY, 2},
     /* 0xA9 */ {"LDA", &CPU::IMM, &CPU::LDA, 2},
     /* 0xAA */ {"TAX", &CPU::IMP, &CPU::TAX, 2},
@@ -225,15 +226,15 @@ const CPU::Instruction CPU::table[256] = {
     /* 0xAC */ {"LDY", &CPU::ABS, &CPU::LDY, 4},
     /* 0xAD */ {"LDA", &CPU::ABS, &CPU::LDA, 4},
     /* 0xAE */ {"LDX", &CPU::ABS, &CPU::LDX, 4},
-    /* 0xAF */ {},
+    /* 0xAF */ {"LAX", &CPU::ABS, &CPU::LAX, 4}, // Illegal
     /* 0xB0 */ {"BCS", &CPU::REL, &CPU::BCS, 2},
     /* 0xB1 */ {"LDA", &CPU::IZY, &CPU::LDA, 5, true},
     /* 0xB2 */ {},
-    /* 0xB3 */ {},
+    /* 0xB3 */ {"LAX", &CPU::IZY, &CPU::LAX, 5, true}, // Illegal
     /* 0xB4 */ {"LDY", &CPU::ZPX, &CPU::LDY, 4},
     /* 0xB5 */ {"LDA", &CPU::ZPX, &CPU::LDA, 4},
     /* 0xB6 */ {"LDX", &CPU::ZPY, &CPU::LDX, 4},
-    /* 0xB7 */ {},
+    /* 0xB7 */ {"LAX", &CPU::ZPY, &CPU::LAX, 4}, // Illegal
     /* 0xB8 */ {"CLV", &CPU::IMP, &CPU::CLV, 2},
     /* 0xB9 */ {"LDA", &CPU::ABY, &CPU::LDA, 4, true},
     /* 0xBA */ {"TSX", &CPU::IMP, &CPU::TSX, 2},
@@ -241,10 +242,10 @@ const CPU::Instruction CPU::table[256] = {
     /* 0xBC */ {"LDY", &CPU::ABX, &CPU::LDY, 4, true},
     /* 0xBD */ {"LDA", &CPU::ABX, &CPU::LDA, 4, true},
     /* 0xBE */ {"LDX", &CPU::ABY, &CPU::LDX, 4, true},
-    /* 0xBF */ {},
+    /* 0xBF */ {"LAX", &CPU::ABY, &CPU::LAX, 4, true}, // Illegal
     /* 0xC0 */ {"CPY", &CPU::IMM, &CPU::CPY, 2},
     /* 0xC1 */ {"CMP", &CPU::IZX, &CPU::CMP, 6},
-    /* 0xC2 */ {},
+    /* 0xC2 */ {"NOP", &CPU::IMM, &CPU::NOP, 2}, // Illegal
     /* 0xC3 */ {},
     /* 0xC4 */ {"CPY", &CPU::ZPG, &CPU::CPY, 3},
     /* 0xC5 */ {"CMP", &CPU::ZPG, &CPU::CMP, 3},
@@ -270,13 +271,13 @@ const CPU::Instruction CPU::table[256] = {
     /* 0xD9 */ {"CMP", &CPU::ABY, &CPU::CMP, 4, true},
     /* 0xDA */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0xDB */ {},
-    /* 0xDC */ {},
+    /* 0xDC */ {"NOP", &CPU::ABX, &CPU::NOP, 4, true}, // Illegal
     /* 0xDD */ {"CMP", &CPU::ABX, &CPU::CMP, 4, true},
     /* 0xDE */ {"DEC", &CPU::ABX, &CPU::DEC, 7},
     /* 0xDF */ {},
     /* 0xE0 */ {"CPX", &CPU::IMM, &CPU::CPX, 2},
     /* 0xE1 */ {"SBC", &CPU::IZX, &CPU::SBC, 6},
-    /* 0xE2 */ {},
+    /* 0xE2 */ {"NOP", &CPU::IMM, &CPU::NOP, 2}, // Illegal
     /* 0xE3 */ {},
     /* 0xE4 */ {"CPX", &CPU::ZPG, &CPU::CPX, 3},
     /* 0xE5 */ {"SBC", &CPU::ZPG, &CPU::SBC, 3},
@@ -285,7 +286,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0xE8 */ {"INX", &CPU::IMP, &CPU::INX, 2},
     /* 0xE9 */ {"SBC", &CPU::IMM, &CPU::SBC, 2},
     /* 0xEA */ {"NOP", &CPU::IMP, &CPU::NOP, 2},
-    /* 0xEB */ {},
+    /* 0xEB */ {"SBC", &CPU::IMM, &CPU::SBC, 2}, // Illegal
     /* 0xEC */ {"CPX", &CPU::ABS, &CPU::CPX, 4},
     /* 0xED */ {"SBC", &CPU::ABS, &CPU::SBC, 4},
     /* 0xEE */ {"INC", &CPU::ABS, &CPU::INC, 6},
@@ -302,7 +303,7 @@ const CPU::Instruction CPU::table[256] = {
     /* 0xF9 */ {"SBC", &CPU::ABY, &CPU::SBC, 4, true},
     /* 0xFA */ {"NOP", &CPU::IMP, &CPU::NOP, 2}, // Illegal
     /* 0xFB */ {},
-    /* 0xFC */ {},
+    /* 0xFC */ {"NOP", &CPU::ABX, &CPU::NOP, 4, true}, // Illegal
     /* 0xFD */ {"SBC", &CPU::ABX, &CPU::SBC, 4, true},
     /* 0xFE */ {"INC", &CPU::ABX, &CPU::INC, 7},
     /* 0xFF */ {},
