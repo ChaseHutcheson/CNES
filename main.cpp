@@ -8,8 +8,8 @@
 #include <nlohmann/json.hpp>
 using nlohmann::json;
 
-#define TESTS_PATH "C:\\Users\\Chase\\Downloads\\65x02-main\\65x02-main\\nes6502\\v1\\"
-#define NESTEST_PATH "C:\\Users\\Chase\\Downloads\\"
+#define TESTS_PATH "./SingleStepTests/nes6502/v1/"
+#define NESTEST_PATH "~/Downloads/"
 
 int main(int argc, char**argv) {
     MemoryBus memory;
